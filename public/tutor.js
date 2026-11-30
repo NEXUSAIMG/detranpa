@@ -36,19 +36,15 @@ async function carregarTutoria() {
   const { ok, data } = await Sessao.api("/tutoria");
   if (!ok) { el.tutoria.innerHTML = `<div class="t-msg err">${escapeHtml(data.error || "Não foi possível carregar.")}</div>`; return; }
   const st = data.integracoes || {};
-  if (!data.tutorUrl) {
+  if (!data.tutoria) {
     el.tutoria.innerHTML = `<div class="t-msg err">A tutoria do bot deste DETRAN ainda não foi cadastrada. ${st.botayio ? "O bot já está ligado; falta o link de tutoria." : "O bot deste DETRAN no BotAyio ainda não foi ligado."} Fale com o administrador.</div>`;
     return;
   }
+  // 30/11/2026: a tutoria abre na Central de Gestão (sem token de acesso na URL).
+  const central = (Sessao.base || "") + "/gestao#tutoria";
   el.tutoria.innerHTML = `
-    <div class="t-row" style="margin-bottom:10px">
-      <a class="t-btn primary" href="${escapeHtml(data.tutorUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Abrir a tutoria em nova aba ↗</a>
-      <button class="t-btn soft" id="embed">Abrir aqui</button>
-    </div>
-    <div id="frame-box"></div>`;
-  $("embed").onclick = () => {
-    $("frame-box").innerHTML = `<iframe src="${escapeHtml(data.tutorUrl)}" title="Tutoria do bot" style="width:100%;height:75vh;border:1px solid var(--paper-edge);border-radius:12px;background:#fff"></iframe>`;
-  };
+    <p style="margin:0 0 10px">Ensine o bot, corrija respostas e veja o que precisa de revisão na <b>Tutoria do bot</b>, dentro da Central de Gestão. Use o mesmo usuário e senha.</p>
+    <div class="t-row"><a class="t-btn primary" href="${escapeHtml(central)}" style="text-decoration:none">Abrir a Tutoria do bot</a></div>`;
 }
 
 async function carregarIndicadores() {

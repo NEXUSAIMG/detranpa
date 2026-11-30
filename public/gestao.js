@@ -46,7 +46,7 @@
 
   async function iniciar() {
     const r = await api("/inicio");
-    if (!r.ok) { Sessao.sair(); $("tela-login").classList.remove("hidden"); $("app").classList.add("hidden"); return msgBox("l-msg", r.data.error || "Faça login."); }
+    if (!r.ok) { if (r.status === 401) Sessao.sair(); $("tela-login").classList.remove("hidden"); $("app").classList.add("hidden"); return msgBox("l-msg", r.data.error || "Faça login."); }
     Object.assign(S, r.data);
     // Para a equipe, "Aguardando você" (texto do cidadão) vira "Aguardando cidadão".
     S.statusTexto = { ...S.statusTexto, AGUARDANDO_CIDADAO: "Aguardando cidadão" };
@@ -180,7 +180,7 @@
       + kpi("Pediram atendente", p.transbordos, `${p.taxaTransbordo}% das conversas`)
       + kpi("1ª resposta humana", durTxt(p.tprMedioMin), "tempo médio")
       + kpi("Duração do atendimento", durTxt(p.tmaMedioMin), `${p.encerradas} encerrados`)
-      + kpi("Satisfação", p.nota != null ? `${String(p.nota).replace(".", ",")} ★` : "—", p.avaliacoes ? `${p.csat}% satisfeitos · ${p.avaliacoes} notas` : "sem notas ainda", p.nota != null && p.nota < 3.5 ? "alerta" : "")
+      + kpi("Nota do atendimento humano", p.nota != null ? `${String(p.nota).replace(".", ",")} ★` : "—", p.avaliacoes ? `${p.csat}% satisfeitos · ${p.avaliacoes} notas` : "sem notas ainda", p.nota != null && p.nota < 3.5 ? "alerta" : "")
       + kpi("Chamados", `${p.chamadosResolvidos}/${p.chamadosAbertos}`, p.resolucaoMediaH != null ? `resolvidos · ${durTxt(p.resolucaoMediaH * 60)} em média` : "resolvidos / abertos")
       + kpi("Lembretes no WhatsApp", p.lembretesAtivos, `${p.lembretesEnviados} enviado(s) no período`, "neutro");
     grafDias(v.porDia); grafTemas(v.temas); grafCalor(v.calor); grafNotas(p.distNotas, p.nota); tabRanking(v.ranking);
@@ -256,7 +256,7 @@
     $("conv-vazia").classList.add("hidden"); $("conv").classList.remove("hidden"); $("ficha").classList.remove("hidden");
     document.querySelectorAll("#lista-conv .it").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
     const c = r.data.conversa;
-    $("c-nome").textContent = r.data.ficha.nome || c.nome || c.contato;
+    $("c-nome").textContent = r.data.ficha.nome || c.nome || nomeContato(c);
     const stTxt = { HUMANO: c.atendenteNome ? `com ${c.atendenteNome}` : "aguardando atendente", BOT: "com o assistente virtual", ENCERRADA: `encerrado${c.avaliacao ? ` · nota ${c.avaliacao}/5` : ""}` }[c.status];
     $("c-sub").textContent = `${c.canal === "WHATSAPP" ? "WhatsApp " + formatarFone(c.contato) : "Site"} · ${stTxt}`;
     acoesConversa(c);
@@ -270,7 +270,7 @@
     else fichaChamados(r.data.chamados);
   }
   // Só formata o que é telefone; o "contato" do site é o código da sessão (teste I13).
-  const formatarFone = (f) => { if (!/^\+?[\d\s().-]{10,20}$/.test(String(f || ""))) return "sessão do site"; const d = String(f).replace(/\D/g, "").replace(/^55/, ""); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : f; };
+  const nomeContato = (c) => (c.canal === "WEB" ? "Visitante do site" : formatarFone(c.contato)); // bateria 2 I3 { if (!/^\+?[\d\s().-]{10,20}$/.test(String(f || ""))) return "sessão do site"; const d = String(f).replace(/\D/g, "").replace(/^55/, ""); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : f; };
   function acoesConversa(c) {
     const meu = c.atendenteId === S.eu.id; const b = [];
     if (c.status === "HUMANO" && !c.atendenteId) b.push(`<button class="btn pri mini" data-a="assumir">Assumir</button>`);
@@ -393,7 +393,7 @@
     const r = await api(`/contatos/${encodeURIComponent(c.contato)}`, put({ nome: $("f-nome").value, notas: $("f-notas").value, etiquetas: etqs }));
     if (!r.ok) return toast(r.data.error || "Erro ao salvar.");
     if (!silencioso) toast("Ficha salva.");
-    $("c-nome").textContent = $("f-nome").value || c.contato; carregarLista();
+    $("c-nome").textContent = $("f-nome").value || nomeContato(c); carregarLista();
   }
   $("ia-resumo").onclick = async () => {
     const out = $("ia-resumo-out"); out.classList.remove("hidden"); out.textContent = "✨ Lendo a conversa…";
@@ -451,7 +451,7 @@
       </div>
       ${pre.conversaId ? "" : `<div class="campos"><div><label class="f">Nome do cidadão</label><input id="nc-nome" class="in" /></div><div><label class="f">WhatsApp (opcional)</label><input id="nc-fone" class="in" placeholder="91 99999-9999" /></div></div>`}
       <label class="f">Descrição</label><textarea id="nc-desc" class="in" rows="4"></textarea>
-      <label class="chk"><input type="checkbox" id="nc-avisar" ${S.config.avisarChamado ? "checked" : ""} /> Avisar o cidadão no WhatsApp</label>
+      ${T.whatsapp === false ? "" : `<label class="chk"><input type="checkbox" id="nc-avisar" ${S.config.avisarChamado ? "checked" : ""} /> Avisar o cidadão no WhatsApp</label>`}
       <div id="nc-msg"></div><div class="modal-rodape"><button class="btn ghost" data-fechar>Cancelar</button><button class="btn pri" id="nc-ok">Abrir chamado</button></div>`, () => {
       const dica = () => { const h = S.config.slaHoras[$("nc-prio").value]; $("nc-prazo-dica").textContent = $("nc-prazo").value ? "" : `Padrão: ${h}h (${fmtData(Date.now() + h * 3600000)})`; };
       $("nc-prio").onchange = dica; $("nc-prazo").oninput = dica; dica();
@@ -465,7 +465,7 @@
       };
       $("nc-ok").onclick = async () => {
         const b = { conversaId: pre.conversaId, assunto: $("nc-assunto").value, categoria: $("nc-cat").value, prioridade: $("nc-prio").value, responsavelId: $("nc-resp").value || undefined,
-          descricao: $("nc-desc").value, avisarCidadao: $("nc-avisar").checked, prazoEm: $("nc-prazo").value ? $("nc-prazo").value + "T18:00:00" : undefined,
+          descricao: $("nc-desc").value, avisarCidadao: Boolean($("nc-avisar")?.checked), prazoEm: $("nc-prazo").value ? $("nc-prazo").value + "T18:00:00" : undefined,
           nome: $("nc-nome")?.value, contato: $("nc-fone")?.value };
         $("nc-ok").disabled = true;
         const r = await api("/chamados", post(b));
@@ -542,7 +542,7 @@
         <div><label class="f">Categoria</label><select id="g-cat" class="sel"><option value="">—</option>${opt(S.config.categorias, c.categoria)}</select></div>
         <div><label class="f">Cidadão</label><div style="padding:9px 0">${esc(c.nome || "—")}${c.contato ? `<br><small class="vazio-p">${esc(formatarFone(c.contato))}</small>` : ""}</div></div>
       </div>
-      <label class="chk"><input type="checkbox" id="g-avisar" ${c.avisarCidadao ? "checked" : ""} ${c.canal === "WHATSAPP" ? "" : "disabled"} /> Avisar o cidadão no WhatsApp a cada mudança de situação</label>
+      ${T.whatsapp === false ? "" : `<label class="chk"><input type="checkbox" id="g-avisar" ${c.avisarCidadao ? "checked" : ""} ${c.canal === "WHATSAPP" ? "" : "disabled"} /> Avisar o cidadão no WhatsApp a cada mudança de situação</label>`}
       ${c.conversaId ? `<button class="btn soft mini" id="g-conv">💬 Abrir a conversa</button>` : ""}
       ${c.descricao ? `<label class="f">Descrição</label><div class="cartao" style="box-shadow:none;white-space:pre-wrap">${linkify(c.descricao)}</div>` : ""}
       <div id="g-anexos"></div>
@@ -561,7 +561,7 @@
     $("g-resp").onchange = (e) => salvar("responsavelId", e.target.value || null);
     $("g-prazo").onchange = (e) => salvar("prazoEm", e.target.value ? e.target.value + "T18:00:00" : null);
     $("g-cat").onchange = (e) => salvar("categoria", e.target.value);
-    $("g-avisar").onchange = (e) => salvar("avisarCidadao", e.target.checked);
+    if ($("g-avisar")) $("g-avisar").onchange = (e) => salvar("avisarCidadao", e.target.checked);
     if ($("g-conv")) $("g-conv").onclick = () => { fecharGaveta(); irPara("atendimento"); S.aba = "todas"; abrirConversa(c.conversaId); };
     const comentar = async (publico) => {
       const texto = $("g-com").value.trim(); if (!texto) return;
@@ -649,7 +649,7 @@
   };
   $("f-apagar").onclick = async () => {
     const c = S.conv?.conversa; if (!c) return;
-    if (!(await confirmar(`Apagar TODAS as conversas e a ficha de ${S.conv.ficha.nome || formatarFone(c.contato)}? Os chamados ficam, mas sem nome e telefone. Use só a pedido do cidadão. Não dá para desfazer.`))) return;
+    if (!(await confirmar(`Apagar TODAS as conversas e a ficha de ${S.conv.ficha.nome || nomeContato(c)}? Os chamados ficam, mas sem nome e telefone. Use só a pedido do cidadão. Não dá para desfazer.`))) return;
     const r = await api("/lgpd/apagar-cidadao", post({ contato: c.contato }));
     if (!r.ok) return toast(r.data.error || "Não foi possível apagar.");
     toast(`Dados apagados: ${r.data.conversas} conversa(s), ${r.data.chamados} chamado(s) anonimizado(s).`);

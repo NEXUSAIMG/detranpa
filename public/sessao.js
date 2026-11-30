@@ -32,8 +32,11 @@
   async function valida(area) {
     if (!get()) return false;
     const r = await api("/auth/eu?area=" + encodeURIComponent(area));
-    if (!r.ok) set("");
+    // 403 = logado, mas o perfil não entra nesta área: NÃO desloga (bateria 2 I10) e
+    // deixa o motivo para a tela mostrar. Só 401 (token inválido/expirado) apaga o login.
+    window.Sessao.motivo = r.status === 403 ? (r.data.error || "Seu perfil não tem acesso a esta área.") : "";
+    if (r.status === 401) set("");
     return r.ok;
   }
-  window.Sessao = { api, entrar, valida, duasEtapas, sair: () => set(""), token: get, base: window.TENANT_BASE || "/" + (T.slug || "pa") };
+  window.Sessao = { motivo: "", api, entrar, valida, duasEtapas, sair: () => set(""), token: get, base: window.TENANT_BASE || "/" + (T.slug || "pa") };
 })();

@@ -33,9 +33,9 @@
     $("ob-kpis").innerHTML = [
       kpi("Perguntas", R.perguntas, `${seta(R.variacao)} vs. ${dias} dias antes`),
       kpi("Sem resposta na base", `${R.taxaSemBase}%`, `${R.semBase} pergunta(s)`, R.taxaSemBase >= 15 ? "critico" : R.taxaSemBase >= 5 ? "alerta" : ""),
-      kpi("Foram para atendente", `${R.taxaTransbordo}%`, `${R.transbordos} conversa(s)`, "neutro"),
+      kpi("Perguntas que pediram atendente", `${R.taxaTransbordo}%`, `${R.transbordos} de ${R.perguntas} pergunta(s) (a Visão geral conta por conversa)`, "neutro"),
       kpi("Golpes conferidos", R.golpesConferidos, `${R.golpesProvaveis} com cara de golpe ${R.golpesProvaveis ? seta(R.golpesVariacao) : ""}`, R.golpesProvaveis ? "alerta" : ""),
-      kpi("Satisfação", R.satisfacao == null ? "—" : `${R.satisfacao}%`, `${R.avaliacoes} avaliação(ões) 👍/👎` + (() => {
+      kpi("Respostas úteis (👍/👎)", R.satisfacao == null ? "—" : `${R.satisfacao}%`, `${R.avaliacoes} avaliação(ões) 👍/👎` + (() => {
         // Por que o 👎 (teste C1): o cidadão escolhe o motivo depois do voto.
         const M = R.motivosNegativo || {}; const nome = { faltou: "faltou informação", errada: "informação errada", confusa: "não entendeu", outro: "outro" };
         const it = Object.entries(M).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${nome[k] || k}`);
@@ -83,14 +83,17 @@
     if (!js.length) { el.innerHTML = vazio("Ninguém usou o acompanhamento passo a passo no período. Ele é oferecido no chat e no WhatsApp quando a pessoa fala em vender o veículo, renovar a CNH ou contestar multa."); return; }
     el.innerHTML = js.map((j) => {
       const ini = Math.max(1, j.etapas[0].n);
+      // Só compara etapas por onde todos passam: as de ramo (ex.: "CRV de papel") não
+      // são desistência de quem foi pelo outro caminho (bateria 2, avulso do funil).
       let pior = null;
-      for (let i = 1; i < j.etapas.length; i++) {
-        const a = j.etapas[i - 1].n, b = j.etapas[i].n;
-        if (a && (pior === null || a - b > pior.perda)) pior = { perda: a - b, de: j.etapas[i - 1].titulo, pct: Math.round(((a - b) / a) * 100) };
+      const comuns = j.etapas.filter((x) => !x.condicional);
+      for (let i = 1; i < comuns.length; i++) {
+        const a = comuns[i - 1].n, b = comuns[i].n;
+        if (a && (pior === null || a - b > pior.perda)) pior = { perda: a - b, de: comuns[i - 1].titulo, pct: Math.round(((a - b) / a) * 100) };
       }
       const fim = j.etapas[j.etapas.length - 1].n;
       return `<div class="ob-funil"><b>${j.icone} ${esc(j.titulo)}</b> <small class="ob-sub">${j.etapas[0].n} começaram · ${fim} concluíram (${Math.round((fim / ini) * 100)}%)</small>
-        <div class="barras-h">${j.etapas.map((x) => `<div class="b"><span title="${esc(x.titulo)}">${esc(x.titulo)}</span><div class="trilho"><div class="enche" style="width:${(x.n / ini) * 100}%"></div></div><span class="n">${x.n}</span></div>`).join("")}</div>
+        <div class="barras-h">${j.etapas.map((x) => `<div class="b"><span title="${esc(x.titulo)}${x.condicional ? " (só para quem escolheu esse caminho)" : ""}">${esc(x.titulo)}${x.condicional ? " <i>(alguns casos)</i>" : ""}</span><div class="trilho"><div class="enche" style="width:${(x.n / ini) * 100}%"></div></div><span class="n">${x.n}</span></div>`).join("")}</div>
         ${pior && pior.perda > 0 ? `<p class="ob-dica">⚠️ Maior desistência depois de <b>${esc(pior.de)}</b> (${pior.pct}% param ali). Vale revisar o que pedimos nessa etapa.</p>` : ""}</div>`;
     }).join("");
   }

@@ -77,7 +77,7 @@
   function montarDivulgacao() {
     const el = $("ob-divulgar"); if (!el || el.dataset.ok) return; el.dataset.ok = "1";
     el.innerHTML = `<p class="sub" style="margin:0 0 8px">Crie um QR para cada ponto (balcão, CIRETRAN, site oficial, redes). Cada acesso fica contado por origem, para saber o que funciona.</p>
-      <div class="ob-qr-linha"><div style="flex:1;min-width:200px"><label class="f" for="qr-local">Ponto de divulgação</label><input id="qr-local" class="in" placeholder="Ex.: Balcão da sede, CIRETRAN Santarém, Instagram"></div>
+      <div class="ob-qr-linha"><div style="flex:1;min-width:200px"><label class="f" for="qr-local">Ponto de divulgação</label><input id="qr-local" class="in" placeholder="Ex.: Balcão da sede, CIRETRAN do interior, Instagram"></div>
       <button class="btn soft mini" id="qr-gerar" type="button">Gerar QR e cartaz</button></div>
       <div id="qr-saida"></div>`;
     $("qr-gerar").onclick = () => {

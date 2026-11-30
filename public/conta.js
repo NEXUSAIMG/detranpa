@@ -16,6 +16,15 @@
     } catch { return { ok: false, status: 0, data: { error: "Sem conexão. Confira a internet e tente de novo." } }; }
   }
 
+  // Telefone de exemplo com o DDD do estado e rótulo sem "WhatsApp" quando ele não está ligado (bateria 2 N4).
+  (function () {
+    const T = window.TENANT || {};
+    const ddd = { PA: "91", GO: "62", DF: "61", AM: "92", MA: "98", CE: "85", BA: "71", PE: "81", MG: "31", SP: "11", RJ: "21", PR: "41", SC: "48", RS: "51", MT: "65", MS: "67", TO: "63", AP: "96", RR: "95", RO: "69", AC: "68", PI: "86", RN: "84", PB: "83", AL: "82", SE: "79", ES: "27" }[String(T.uf || "").toUpperCase()];
+    const ex = ddd ? `(${ddd}) 99999-9999` : "(DDD) 99999-9999";
+    ["tel", "c-tel"].forEach((id) => { const e = $(id); if (e) e.placeholder = ex; });
+    if (T.whatsapp === false) { const l = document.querySelector('label[for="c-tel"]'); if (l) l.textContent = "Telefone usado no pedido"; }
+  })();
+
   // ── Entrar ──
   let telefone = "";
   $("f-tel").onsubmit = async (ev) => {
@@ -56,7 +65,8 @@
     out.innerHTML = `<div class="msg ok"><div class="num">${esc(p.protocolo)}</div><div>${esc(p.assunto)}</div>
       <div>Situação: <b>${esc(p.statusTexto)}</b>${p.prazoEm ? ` · Previsão: ${data(p.prazoEm)}` : ""}</div>
       <small>Última atualização em ${dataHora(p.atualizadoEm)}.</small>
-      ${p.aguardandoVoce ? `<p>O ${esc(window.TENANT?.sigla || "DETRAN")} está aguardando uma resposta sua. Entre com o seu WhatsApp acima para ver o pedido e responder.</p>` : ""}</div>`;
+      ${(p.eventos || []).length ? `<ol class="linha">${p.eventos.map((e) => `<li class="${e.deVoce ? "voce" : ""}"><small>${dataHora(e.em)}${e.deVoce ? " · você" : ""}</small><div class="txt">${esc(e.texto)}</div></li>`).join("")}</ol>` : ""}
+      ${p.aguardandoVoce ? `<p>O ${esc(window.TENANT?.sigla || "DETRAN")} está aguardando uma resposta sua. ${window.TENANT?.whatsapp === false ? "Veja o que foi pedido acima e procure o atendimento do " + esc(window.TENANT?.sigla || "DETRAN") + "." : "Entre com o seu WhatsApp acima para ver o pedido e responder."}</p>` : ""}</div>`;
   };
 
   // ── Logado ──

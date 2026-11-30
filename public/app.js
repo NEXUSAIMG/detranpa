@@ -1059,15 +1059,36 @@ function abrirDefesa(texto, tipo) {
     bubble.appendChild(btn);
   };
 
-  async function abrir() {
+  // verCatalogo: mostra as jornadas mesmo com uma em andamento (bateria 2, avulso: antes não
+  // havia como voltar ao catálogo sem apagar o progresso).
+  async function abrir(verCatalogo) {
     els.overlay.classList.remove("hidden"); els.docsBack.classList.add("hidden");
     els.overlayTitle.textContent = "Despachante Parente";
     const r = await api("/atual"); atual = r.ok ? r.data.cartao : null; atualizarChip();
-    if (atual) return render();
+    if (atual && !verCatalogo) return render();
     if (!catalogo.length) { const c = await fetch(API("/jornadas")).then((x) => x.json()).catch(() => ({})); catalogo = c.jornadas || []; }
-    els.overlayBody.innerHTML = '<p class="doc-intro">Escolha o que você precisa resolver. Eu te guio etapa por etapa, guardo onde você parou, conto os prazos e te lembro. Nada é pago nem assinado por mim: eu preparo e te levo ao canal oficial de cada passo.</p>'
+    const emAndamento = atual && !atual.concluida
+      ? `<div class="golpe-res atencao" role="status">Você está acompanhando <b>${escJ(atual.jornada.titulo)}</b> (etapa ${atual.progresso.atual} de ${atual.progresso.total}). <button class="linklike" data-x="continuar">Continuar de onde parei</button></div>` : "";
+    els.overlayBody.innerHTML = emAndamento + `<p class="doc-intro">Escolha o que você precisa resolver. Eu te guio etapa por etapa, guardo onde você parou${TENANT.whatsapp === false ? " e conto os prazos" : ", conto os prazos e te lembro"}. Nada é pago nem assinado por mim: eu preparo e te levo ao canal oficial de cada passo.</p>`
       + `<div class="doc-grid">${catalogo.map((j) => `<button class="doc-card" data-j="${escJ(j.id)}"><h4 role="heading" aria-level="3">${j.icone} ${escJ(j.titulo)}</h4><p>${escJ(j.resumo)}</p><div class="doc-sub">${j.etapas} etapas</div></button>`).join("")}</div>`;
-    els.overlayBody.querySelectorAll("[data-j]").forEach((b) => (b.onclick = () => comecar(b.dataset.j)));
+    els.overlayBody.querySelector('[data-x="continuar"]')?.addEventListener("click", () => render());
+    els.overlayBody.querySelectorAll("[data-j]").forEach((b) => (b.onclick = async () => {
+      if (atual && !atual.concluida && atual.jornada.id !== b.dataset.j
+        && !(await confirmarJor(`Começar "${b.querySelector("h4").textContent.trim()}" encerra o acompanhamento de "${atual.jornada.titulo}" (você está na etapa ${atual.progresso.atual}). Continuar?`))) return;
+      if (atual && atual.jornada.id === b.dataset.j && !atual.concluida) return render();
+      comecar(b.dataset.j);
+    }));
+  }
+  // Confirmação dentro do painel (sem a caixa do navegador).
+  function confirmarJor(msg) {
+    return new Promise((ok) => {
+      const box = document.createElement("div");
+      box.className = "golpe-res atencao jor-confirma"; box.setAttribute("role", "alertdialog"); box.setAttribute("aria-label", "Confirmar");
+      box.innerHTML = `<p style="margin:0 0 8px">${escJ(msg)}</p><div class="jor-acoes"><button class="btn btn-primary" data-r="1">Sim, continuar</button><button class="btn btn-soft" data-r="0">Não</button></div>`;
+      els.overlayBody.prepend(box); els.overlayBody.scrollTop = 0;
+      box.querySelectorAll("button").forEach((b) => (b.onclick = () => { box.remove(); ok(b.dataset.r === "1"); }));
+      box.querySelector('[data-r="0"]').focus();
+    });
   }
   async function comecar(id) {
     els.overlay.classList.remove("hidden"); els.docsBack.classList.add("hidden");
@@ -1129,6 +1150,8 @@ function abrirDefesa(texto, tipo) {
     const dados = cv.toDataURL("image/jpeg", 0.82);
     return { nome: f.name.replace(/\.[^.]+$/, "") + ".jpg", mime: "image/jpeg", base64: dados, bytes: Math.round(dados.length * 0.75) };
   }
+  // Exemplo de telefone com o DDD da capital do estado (antes era sempre (91), do Pará).
+  function exemploFone() { const d = { PA: "91", GO: "62", DF: "61", AM: "92", MA: "98", CE: "85", BA: "71", PE: "81", MG: "31", SP: "11", RJ: "21", PR: "41", SC: "48", RS: "51", MT: "65", MS: "67", TO: "63", AP: "96", RR: "95", RO: "69", AC: "68", PI: "86", RN: "84", PB: "83", AL: "82", SE: "79", ES: "27" }[String(TENANT.uf || "").toUpperCase()]; return d ? `(${d}) 99999-9999` : "(DDD) 99999-9999"; }
   async function prepararAnexo(f) {
     if (/^image\//.test(f.type)) return reduzirFoto(f);
     if (f.type === "application/pdf") {
@@ -1139,7 +1162,7 @@ function abrirDefesa(texto, tipo) {
   }
   function comprovante(p, c) {
     const w = window.open("", "_blank", "width=720,height=800"); if (!w) return;
-    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Protocolo ${escJ(p.protocolo)}</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:32px;color:#111}h1{font-size:20px}.n{font-size:28px;font-weight:700;letter-spacing:.04em}small{color:#555}</style></head><body><h1>Comprovante de pedido: ${escJ(c.jornada.titulo)}</h1><p>Protocolo</p><p class="n">${escJ(p.protocolo)}</p><p>${escJ(SIGLA)}${p.statusTexto ? ` · Situação: ${escJ(p.statusTexto)}` : ""}${p.prazoEm ? ` · Previsão: ${new Date(p.prazoEm).toLocaleDateString("pt-BR")}` : ""}</p>${TENANT.demonstracao ? "<p><b>Ambiente de demonstração: não é um pedido oficial.</b></p>" : ""}<small>Para acompanhar, mande no WhatsApp do ${escJ(SIGLA)}: protocolo ${escJ(p.protocolo)}</small></body></html>`);
+    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Protocolo ${escJ(p.protocolo)}</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:32px;color:#111}h1{font-size:20px}.n{font-size:28px;font-weight:700;letter-spacing:.04em}small{color:#555}</style></head><body><h1>Comprovante de pedido: ${escJ(c.jornada.titulo)}</h1><p>Protocolo</p><p class="n">${escJ(p.protocolo)}</p><p>${escJ(SIGLA)}${p.statusTexto ? ` · Situação: ${escJ(p.statusTexto)}` : ""}${p.prazoEm ? ` · Previsão: ${new Date(p.prazoEm).toLocaleDateString("pt-BR")}` : ""}</p>${TENANT.demonstracao ? "<p><b>Ambiente de demonstração: não é um pedido oficial.</b></p>" : ""}<small>${TENANT.whatsapp ? `Para acompanhar, mande no WhatsApp do ${escJ(SIGLA)}: protocolo ${escJ(p.protocolo)}` : `Para acompanhar: ${escJ(location.origin + (window.TENANT_BASE || ""))}/conta (número do protocolo + telefone informado).`}</small></body></html>`);
     w.document.close(); w.focus(); w.print();
   }
   async function montarProtocolo(c) {
@@ -1153,13 +1176,13 @@ function abrirDefesa(texto, tipo) {
         box.innerHTML = `<div class="proto-ok"><div>Pedido enviado ao ${escJ(SIGLA)}</div><div class="proto-num">${escJ(p.protocolo)}</div>
           <div>Situação: <b>${escJ(p.statusTexto || "Recebido")}</b>${p.prazoEm ? ` · Previsão: ${new Date(p.prazoEm).toLocaleDateString("pt-BR")}` : ""}</div>
           ${ult ? `<small>Última atualização: ${escJ(ult.texto)}</small>` : ""}
-          <small>Os avisos chegam no seu WhatsApp. Para consultar lá, mande: protocolo ${escJ(p.protocolo)}</small>
+          <small>${TENANT.whatsapp ? `Os avisos chegam no seu WhatsApp. Para consultar lá, mande: protocolo ${escJ(p.protocolo)}` : "Guarde este número. Para ver a situação, use “Acompanhar em Meus pedidos” com o número do protocolo e o telefone que você informou."}</small>
           <div class="jor-acoes"><button class="btn btn-soft" data-p="comprovante">🖨️ Comprovante</button><a class="btn btn-soft" href="${escJ(window.TENANT_BASE || "")}/conta">📋 Acompanhar em Meus pedidos</a></div></div>`;
         box.querySelector('[data-p="comprovante"]').onclick = () => comprovante(p, c);
       }
       return;
     }
-    box.innerHTML = `<div class="proto-cta"><b>Quer que o ${escJ(SIGLA)} analise o seu pedido?</b><p>Envie os seus dados e as fotos ou PDFs dos documentos. Você recebe um número de protocolo e os avisos no WhatsApp.</p>
+    box.innerHTML = `<div class="proto-cta"><b>Quer que o ${escJ(SIGLA)} analise o seu pedido?</b><p>Envie os seus dados e as fotos ou PDFs dos documentos. Você recebe um número de protocolo${TENANT.whatsapp ? " e os avisos no WhatsApp" : " para acompanhar em Meus pedidos"}.</p>
       <button class="btn btn-primary" data-p="abrir">📨 Protocolar no ${escJ(SIGLA)}</button></div>`;
     box.querySelector('[data-p="abrir"]').onclick = () => formularioProtocolo(c, box);
   }
@@ -1169,7 +1192,7 @@ function abrirDefesa(texto, tipo) {
       <h5>Protocolar no ${escJ(SIGLA)}</h5>
       ${TENANT.demonstracao ? `<div class="golpe-res atencao">Ambiente de demonstração: o pedido vai para a Central de demonstração e não é um pedido oficial.</div>` : ""}
       <label for="pr-nome">Nome completo</label><input id="pr-nome" class="golpe-in" autocomplete="name" required>
-      <label for="pr-tel">WhatsApp com DDD (para o protocolo e os avisos)</label><input id="pr-tel" class="golpe-in" type="tel" inputmode="tel" autocomplete="tel" placeholder="(91) 99999-9999" required>
+      <label for="pr-tel">${TENANT.whatsapp ? "WhatsApp com DDD (para o protocolo e os avisos)" : "Celular com DDD (para consultar o pedido)"}</label><input id="pr-tel" class="golpe-in" type="tel" inputmode="tel" autocomplete="tel" placeholder="${exemploFone()}" required>
       <label for="pr-cpf">CPF (opcional)</label><input id="pr-cpf" class="golpe-in" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
       <label for="pr-arq">Documentos (fotos ou PDF, até 6)</label>
       <input id="pr-arq" type="file" accept="image/*,application/pdf" multiple>
@@ -1218,7 +1241,7 @@ function abrirDefesa(texto, tipo) {
       ev.preventDefault(); erro("");
       const nome = $p("pr-nome").value.trim(), telefone = $p("pr-tel").value, cpf = $p("pr-cpf").value;
       if (nome.split(/\s+/).length < 2) return erro("Informe o nome completo."), $p("pr-nome").focus();
-      const dig = telefone.replace(/\D/g, ""); if (dig.length < 10) return erro("Informe o WhatsApp com DDD."), $p("pr-tel").focus();
+      const dig = telefone.replace(/\D/g, ""); if (dig.length < 10) return erro(TENANT.whatsapp ? "Informe o WhatsApp com DDD." : "Informe o celular com DDD."), $p("pr-tel").focus();
       if (!$p("pr-ok").checked) return erro("Marque a autorização para enviar o pedido.");
       if (arquivos.reduce((s, a) => s + a.bytes, 0) > 4_000_000) return erro("Os arquivos juntos passam de 4 MB. Remova algum.");
       const bt = $p("pr-enviar"); bt.disabled = true; bt.textContent = "Enviando…";
@@ -1265,7 +1288,7 @@ function abrirDefesa(texto, tipo) {
           ${c.concluida ? '<div id="jor-proto" class="jor-proto"></div>' : ""}
           ${c.concluida ? window.__pesquisaImpacto("jornada:" + c.jornada.id) : ""}
           <div id="jor-aviso"></div>
-          <div class="jor-rodape">${c.progresso.atual > 1 && !c.concluida ? '<button class="linklike" data-a="voltar">← Etapa anterior</button>' : ""}<button class="linklike" data-x="sair">${c.concluida ? "Fechar esta jornada" : "Parar o acompanhamento"}</button></div>
+          <div class="jor-rodape">${c.progresso.atual > 1 && !c.concluida ? '<button class="linklike" data-a="voltar">← Etapa anterior</button>' : ""}<button class="linklike" data-x="catalogo">Ver outras jornadas</button><button class="linklike" data-x="sair">${c.concluida ? "Fechar esta jornada" : "Parar o acompanhamento"}</button></div>
         </div></div>`;
     els.overlayBody.querySelectorAll("[data-op]").forEach((b) => (b.onclick = () => responder("opcao", b.dataset.op)));
     els.overlayBody.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => openForm(b.dataset.f, false)));
@@ -1282,10 +1305,15 @@ function abrirDefesa(texto, tipo) {
       else if (x === "golpe" && window.__abrirGolpe) window.__abrirGolpe();
       else if (x === "levar") mostrarLevar();
       else if (x === "ir-renovacao") { await api("/sair", {}); atual = null; comecar("renovacao"); }
-      else if (x === "sair" || x === "nova") { await api("/sair", {}); atual = null; atualizarChip(); abrir(); }
+      else if (x === "catalogo") abrir(true);
+      else if (x === "sair" || x === "nova") {
+        // Parar apaga o progresso: pede confirmação na própria tela (bateria 2, avulso).
+        if (x === "sair" && !c.concluida && !(await confirmarJor(`Parar o acompanhamento apaga o que você já marcou em "${c.jornada.titulo}". Quer mesmo parar?`))) return;
+        await api("/sair", {}); atual = null; atualizarChip(); abrir();
+      }
     }));
   }
-  window.__abrirJornada = abrir;
+  window.__abrirJornada = () => abrir(); // não repassa o evento do clique como "verCatalogo"
   window.__comecarJornada = comecar;
 })();
 
@@ -1540,7 +1568,9 @@ function abrirDefesa(texto, tipo) {
     els.overlayTitle.textContent = s.titulo;
     const estado = salvo(id);
     const render = () => {
-      const obrig = s.itens.filter((i) => !i.condicional || estado[i.id]?.aplica !== false);
+      // "Se for o caso" só conta quando o cidadão diz que é o caso dele (bateria 2 C5:
+      // procuração e contrato social travavam o "Tudo certo" de quem compra em nome próprio).
+      const obrig = s.itens.filter((i) => !i.condicional || estado[i.id]?.aplica === true || (estado[i.id]?.status && estado[i.id]?.aplica !== false));
       const prontos = obrig.filter((i) => ["OK", "TENHO"].includes(estado[i.id]?.status) || (i.condicional && estado[i.id]?.aplica === false));
       const problemas = obrig.filter((i) => ["VENCIDO", "OUTRO", "ILEGIVEL", "PENDENTE", "CONFERIR"].includes(estado[i.id]?.status));
       const faltam = obrig.filter((i) => !estado[i.id]?.status && !(i.condicional && estado[i.id]?.aplica === false));
@@ -1574,7 +1604,7 @@ function abrirDefesa(texto, tipo) {
               ${i.foto && IA && !naoAplica ? `<label class="btn btn-soft conf-foto">📷 ${e.status && e.status !== "TENHO" ? "Mandar outra foto" : "Conferir pela foto"}<input type="file" accept="image/*" capture="environment" hidden></label>` : ""}
               ${!naoAplica && e.status !== "TENHO" && e.status !== "OK" ? '<button class="btn btn-soft" data-a="tenho">Já tenho</button>' : ""}
               ${e.status ? '<button class="btn btn-soft" data-a="limpar">Desfazer</button>' : ""}
-              ${i.condicional ? `<button class="btn btn-soft" data-a="aplica">${naoAplica ? "É o meu caso" : "Não é o meu caso"}</button>` : ""}
+              ${i.condicional ? `<button class="btn btn-soft" data-a="aplica">${e.aplica === true ? "Não é o meu caso" : "É o meu caso"}</button>` : ""}
               ${i.form ? `<button class="btn btn-soft" data-a="form">📝 Preencher aqui</button>` : ""}
             </div></div></div>`;
       }).join("");
@@ -1599,7 +1629,7 @@ function abrirDefesa(texto, tipo) {
           const a = b.getAttribute("data-a");
           if (a === "tenho") set({ status: "TENHO", motivo: "" });
           else if (a === "limpar") set({});
-          else if (a === "aplica") set(estado[item.id]?.aplica === false ? {} : { aplica: false });
+          else if (a === "aplica") set(estado[item.id]?.aplica === true ? { aplica: false } : { aplica: true });
           else if (a === "form") openForm(item.form, false);
         }));
         const inp = el.querySelector('input[type="file"]');

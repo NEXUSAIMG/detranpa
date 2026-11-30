@@ -82,7 +82,7 @@ async function carregarConversa(rolar) {
   const r = await api(`/conversas/${abertaId}`);
   if (!r.ok) { mostrarErro(r.data.error || "Não foi possível abrir."); return; }
   const c = r.data.conversa, ms = r.data.mensagens || [];
-  $("c-nome").textContent = c.nome || fone(c.contato);
+  $("c-nome").textContent = c.nome || (c.canal === "WEB" ? "Visitante do site" : fone(c.contato)); // bateria 2 I3
   $("c-info").textContent = `${c.canal === "WHATSAPP" ? "WhatsApp " + fone(c.contato) : "Site"} · ${({ HUMANO: "com atendente", BOT: "com o bot", ENCERRADA: "encerrada" })[c.status]}${c.atendenteNome ? " · " + c.atendenteNome : ""}${c.categoria ? " · " + c.categoria : ""}`;
   const zap = c.canal === "WHATSAPP";
   $("b-assumir").classList.toggle("hidden", !(c.status === "HUMANO" && c.atendenteId !== meuId));
@@ -90,7 +90,7 @@ async function carregarConversa(rolar) {
   $("b-transferir").classList.toggle("hidden", !(zap && c.status !== "HUMANO"));
   $("b-devolver").classList.toggle("hidden", c.status !== "HUMANO");
   $("b-encerrar").classList.toggle("hidden", c.status !== "HUMANO");
-  $("resp").classList.toggle("hidden", !(zap && c.status === "HUMANO"));
+  $("resp").classList.toggle("hidden", c.status !== "HUMANO"); // site também (a resposta aparece na tela do cidadão)
   const novoUltimo = ms.length ? ms[ms.length - 1].id : null;
   if (novoUltimo === ultimaMsgId && !rolar) return;
   ultimaMsgId = novoUltimo;
@@ -123,4 +123,8 @@ async function responder() {
   if (ok) $("r-texto").focus();
 }
 
-(async () => { if (await Sessao.valida("atendimento")) iniciar(); })();
+(async () => {
+  if (await Sessao.valida("atendimento")) return iniciar();
+  // Logado com perfil sem acesso (ex.: Balcão): explica em vez de só mostrar o login (bateria 2 I10).
+  if (Sessao.motivo) $("l-msg").textContent = Sessao.motivo + " Entre com um usuário de atendimento ou volte para a sua área.";
+})();

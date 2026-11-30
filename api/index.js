@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import "dotenv/config";
-import { contarNaJanela } from "../store.js";
+import { contarNaJanela, kvGetStr, kvDel } from "../store.js";
 import express from "express";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -37,7 +37,7 @@ import { promptCidadao, promptOperador, promptDefesa, promptTermo, promptExtraca
 import { registrarTroca, registrarEvento, estatisticas, classificarTema, buscarConversa, registrarEntradaHumano } from "../lib/registro.js";
 import { registrarWhatsApp, enviarWhatsApp } from "../whatsapp.js";
 import { registrarAdmin } from "../lib/admin.js";
-import { registrarAtendimento, avisoFilaSite } from "../lib/atendimento.js";
+import { registrarAtendimento, avisoFilaSite, chaveReinicioWeb } from "../lib/atendimento.js";
 import { registrarGestao } from "../lib/gestao.js";
 import { registrarTutoriaGestao, buscarNaBase, mascarar } from "../lib/tutoria-gestao.js";
 import { analisarSuspeita, pareceVerificacao, textoParaChat, perguntaCobrancaPorMensagem, respostaCobrancaPorMensagem } from "../lib/antigolpe.js";
@@ -364,7 +364,11 @@ app.post(`${T}/chat`, comTenant, async (req, res) => {
   if ((await limiteGlobal) > LIMITE_CHAT_MIN) return responder({ error: "Muitas perguntas em sequência. Aguarde um instante e tente de novo." }, 429);
   if (!temImagem(ultima) && botayio.url && botayio.secret) {
     try {
-      const restart = primeira;
+      // Depois de atendimento humano encerrado/devolvido, a sessão do BotAyio recomeça (bateria 2 I2).
+      const chaveRein = !simCtx && !avaliador ? chaveReinicioWeb(t.slug, sid) : null;
+      const voltouDoHumano = chaveRein ? Boolean(await kvGetStr(chaveRein).catch(() => null)) : false;
+      const restart = primeira || voltouDoHumano;
+      if (voltouDoHumano) kvDel(chaveRein).catch(() => {});
       const extra = simCtx ? { contexto: simCtx.trim().slice(0, 7900), simulacao: true } : avaliador ? { simulacao: true } : realCtx ? { contexto: realCtx.trim().slice(0, 7900) } : {};
       const aoPedaco = req.body?.stream === true && !simCtx ? (d) => { abrirTransmissao(); res.write(JSON.stringify({ d }) + "\n"); } : null;
       const resp = await perguntarRapido(botayio, `detran-${t.slug}-web-${simCtx ? "sim-" : avaliador ? "aval-" : ""}${sid}`, pergunta, restart, extra, aoPedaco);
@@ -479,7 +483,10 @@ app.get(`${T}/auth/eu`, comTenant, (req, res) => {
 // ── Sala do Tutor: tutoria do bot (BotAyio) + indicadores ──────────────────
 app.get(`${T}/tutoria`, comTenant, exigir("tutor"), (req, res) => {
   const { botayio } = integracoes(req.tenant);
-  res.json({ tutorUrl: botayio.tutorUrl || null, integracoes: statusIntegracoes(req.tenant) });
+  // O link do BotAyio leva um token de acesso na própria URL (bateria 2, avulso de segurança):
+  // não vai mais para o navegador. A Tutoria é usada pela Central, que fala com o BotAyio
+  // pelo servidor (o token nunca sai daqui).
+  res.json({ tutoria: Boolean(botayio.tutorUrl), integracoes: statusIntegracoes(req.tenant) });
 });
 app.get(`${T}/stats`, comTenant, exigir("tutor"), async (req, res) => {
   try { res.json({ stats: await estatisticas(req.tenant.id, Math.min(365, Number(req.query.dias) || 30)) }); }

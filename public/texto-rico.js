@@ -9,6 +9,7 @@
       .replace(/\[\[BREAK\]\]/g, "\n\n")
       .replace(/\[\[[A-Z][A-Z_:-]*[\w:-]*\]\]/g, "")
       .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+      .replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, "")
       .replace(/\*\*(.+?)\*\*/g, "$1")
       .replace(/__(.+?)__/g, "$1")
       .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1$2")
@@ -25,6 +26,7 @@
       .split("\n");
     return linhas.map((l) => {
       let h = esc(l);
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) return "<hr>"; // "---" do markdown vira linha (bateria 2 I4)
       const tit = /^\s{0,3}#{1,6}\s+(.*)$/.exec(h);
       if (tit) h = `<b>${tit[1]}</b>`;
       h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")

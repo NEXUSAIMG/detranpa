@@ -683,3 +683,10 @@ body.modal-aberto [vw], body.modal-aberto #vlibras-access-wrapper, body.modal-ab
 .overlay-body .btn, .jor-acoes .btn { white-space: normal; text-align: center; }
 #input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conf-proximo { background: #EEF4FF; border: 1px solid #C9D8F5; color: #1A3E7A; border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 14px; line-height: 1.5; }
+.jor-rodape { flex-wrap: wrap; gap: 8px 16px; }
+
+/* Meu veículo com letra grande em painel estreito (bateria 2, avulso) */
+.mv-fields { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.mv-fields input { min-width: 0; width: 100%; box-sizing: border-box; }
+html, body { overflow-x: clip; } /* clip não quebra o position: sticky */
+@media (max-width: 720px) { .topbar { flex-wrap: wrap; gap: 8px; } .topbar-actions { flex-wrap: wrap; flex-shrink: 1; } } /* bateria 2: botões do topo cortados em ~620px */

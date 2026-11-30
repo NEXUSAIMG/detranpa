@@ -284,7 +284,7 @@
       ${itens.length ? `<ul class="tu-normas-lista">${itens.map((x) => `<li class="${x.pendente ? "" : "feita"}">
         <div style="flex:1;min-width:0"><b>${esc(x.titulo || x.url)}</b>
           <small>${esc(x.url)}</small>
-          <small>${x.erro ? `⚠️ ${esc(x.erro)}` : x.verificadoEm ? `Conferida em ${fmtDH(x.verificadoEm)}` : "Ainda não conferida"}${x.mudouEm ? ` · mudou em ${fmtDH(x.mudouEm)}` : ""}${x.decisao ? ` · ${ROT_SITE[x.decisao.decisao] || x.decisao.decisao}${x.decisao.autor ? ` por ${esc(x.decisao.autor)}` : ""}` : ""}</small>
+          <small>${x.erro ? `⚠️ ${esc(x.erro)}` : x.verificadoEm ? `Conferida em ${fmtDH(x.verificadoEm)}` : "Ainda não conferida"}${x.mudouEm ? ` · mudou em ${fmtDH(x.mudouEm)}` : x.verificadoEm && !x.erro ? " · sem mudança desde a primeira conferência" : ""}${x.decisao ? ` · ${ROT_SITE[x.decisao.decisao] || x.decisao.decisao}${x.decisao.autor ? ` por ${esc(x.decisao.autor)}` : ""}` : ""}</small>
           ${x.semTexto ? `<div class="tu-dif saiu">Esta página é montada por JavaScript: o texto não vem no endereço, e o monitor não consegue comparar. Acompanhe o PDF ou uma página com o texto escrito, ou tire esta.</div>` : ""}
           ${x.pendente ? linhaMud(x) : ""}</div>
         <div class="tu-acoes">

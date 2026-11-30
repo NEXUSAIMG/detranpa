@@ -278,3 +278,6 @@ function renderRecs(){
     $("cl-msg").textContent = r.ok ? "✓ Convite enviado. Peça para o cidadão responder SIM no WhatsApp." : "⚠️ " + (r.data.error || "Não foi possível.");
   };
 })();
+
+// Sem WhatsApp ligado no DETRAN, some o convite de lembrete (bateria 2: sem WhatsApp).
+(function () { if (window.TENANT && window.TENANT.whatsapp === false) { const d = document.getElementById("cl-ok")?.closest("details"); if (d) d.remove(); } })();
