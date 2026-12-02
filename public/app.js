@@ -1035,15 +1035,22 @@ function abrirDefesa(texto, tipo) {
   const chip = document.createElement("button");
   chip.type = "button"; chip.className = "jor-chip hidden"; chip.onclick = () => abrir();
   document.body.appendChild(chip);
+  // O chip fica sempre acima da caixa de pergunta (bateria 3: no celular cobria o campo).
+  function posicionarChip() {
+    const comp = document.querySelector(".composer");
+    const alt = comp ? Math.max(0, window.innerHeight - comp.getBoundingClientRect().top) : 80;
+    chip.style.bottom = `${Math.round(alt + 12)}px`;
+  }
+  window.addEventListener("resize", posicionarChip);
   function atualizarChip() {
-    if (atual && !atual.concluida) { chip.innerHTML = `🧭 ${escJ(atual.jornada.titulo)} · ${atual.progresso.atual}/${atual.progresso.total}`; chip.classList.remove("hidden"); }
+    if (atual && !atual.concluida) { chip.innerHTML = `🧭 ${escJ(atual.jornada.titulo)} · ${atual.progresso.atual}/${atual.progresso.total}`; chip.classList.remove("hidden"); posicionarChip(); }
     else chip.classList.add("hidden");
   }
 
   if (els.emptyDocs) {
     const cta = document.createElement("button");
     cta.className = "docs-cta jor-cta";
-    cta.innerHTML = '<span class="docs-cta-icon">🧭</span><span><strong>Despachante Parente — resolva passo a passo</strong><small>Comprei ou vendi um veículo · Licenciamento · 1ª CNH, renovação ou 2ª via · Mudança de endereço · Contestar multa. Eu acompanho até o fim, com prazos e lembretes.</small></span><span class="docs-cta-arrow">→</span>';
+    cta.innerHTML = '<span class="docs-cta-icon">🧭</span><span><strong>Despachante Parente — resolva passo a passo</strong><small>Comprei ou vendi um veículo · Licenciamento · 1ª CNH, renovação ou 2ª via · Mudança de endereço · Contestar multa. Eu acompanho até o fim, com prazos' + (TENANT.whatsapp === false ? "" : " e lembretes") + '.</small></span><span class="docs-cta-arrow">→</span>';
     cta.onclick = () => abrir();
     els.emptyDocs.insertAdjacentElement("beforebegin", cta);
   }

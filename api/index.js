@@ -354,7 +354,11 @@ app.post(`${T}/chat`, comTenant, async (req, res) => {
         registrarEvento({ tenantId: t.id, tipo: "PERGUNTA", canal: "WEB", tema: c.categoria || tema, resolvido: true }),
         registrarTempo(t.slug, Date.now() - t0, "cache"),
       ]);
-      return res.json({ reply: c.reply, origem: "cache" });
+      // A oferta do passo a passo é recalculada na hora (bateria 3 C2): respostas guardadas
+      // antes de o gatilho reconhecer "transferi"/"comprei" ficavam sem o botão.
+      const jorAgora = detectarJornada(pergunta);
+      const replyCache = c.reply.replace(/\n\[\[JORNADA:\w+\]\]$/, "") + (jorAgora ? `\n[[JORNADA:${jorAgora}]]` : "");
+      return res.json({ reply: replyCache, origem: "cache" });
     }
   }
 

@@ -7,7 +7,9 @@
   const p = (v) => (v == null ? "—" : `${v}%`);
   const h = (v) => (v == null ? "—" : v < 48 ? `${n(v)} h` : `${n(Math.round((v / 24) * 10) / 10)} dias`);
   const reais = (v, c = 2) => "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
-  const varTxt = (v) => (v == null ? "novo" : `${v > 0 ? "+" : ""}${v}%`);
+  // Sem mês anterior para comparar: "—" (bateria 3, N5); nomes dos assuntos por extenso.
+  const varTxt = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${v}%`);
+  const ASSUNTO = { cnh: "CNH", habilitacao: "Habilitação", veiculos: "Veículos", multas: "Multas", ipva: "IPVA", outros: "Outros assuntos", protocolo: "Protocolo", erro: "Erros", golpe: "Golpes", lembrete: "Lembretes", conferencia: "Conferência de documentos", licenciamento: "Licenciamento", transferencia: "Transferência" };
   const ROT = { WEB: "Site", WHATSAPP: "WhatsApp" };
 
   async function iniciar() {
@@ -50,7 +52,7 @@ ${d.parcial ? `<p class="demo">Mês ainda em andamento: números até hoje. O re
   ${linha("Satisfação (👍 entre as respostas avaliadas)", p(A.satisfacao), `${n(A.avaliacoes)} avaliações`)}
 </table>
 ${d.assuntos.length ? `<h2>Assuntos mais procurados</h2><table><tr><th>Assunto</th><th style="text-align:right">No mês</th><th style="text-align:right">Mês anterior</th><th style="text-align:right">Variação</th></tr>
-  ${d.assuntos.map((a) => `<tr><td>${esc(a.tema)}</td><td class="v">${n(a.n)}</td><td class="v">${n(a.anterior)}</td><td class="v">${varTxt(a.variacao)}</td></tr>`).join("")}</table>` : ""}
+  ${d.assuntos.map((a) => `<tr><td>${esc(ASSUNTO[a.tema] || a.tema)}</td><td class="v">${n(a.n)}</td><td class="v">${n(a.anterior)}</td><td class="v">${varTxt(a.variacao)}</td></tr>`).join("")}</table>` : ""}
 <h2>Protocolos (pedidos do cidadão e chamados da Central)</h2><table>
   ${linha("Abertos no mês", n(P.abertos), `${n(P.peloCidadao)} pelo próprio cidadão (site/WhatsApp), ${n(P.abertos - P.peloCidadao)} pela equipe`)}
   ${linha("Resolvidos no mês", n(P.resolvidos), P.cancelados ? `${n(P.cancelados)} cancelados` : "")}

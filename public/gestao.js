@@ -270,7 +270,9 @@
     else fichaChamados(r.data.chamados);
   }
   // Só formata o que é telefone; o "contato" do site é o código da sessão (teste I13).
-  const nomeContato = (c) => (c.canal === "WEB" ? "Visitante do site" : formatarFone(c.contato)); // bateria 2 I3 { if (!/^\+?[\d\s().-]{10,20}$/.test(String(f || ""))) return "sessão do site"; const d = String(f).replace(/\D/g, "").replace(/^55/, ""); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : f; };
+  const nomeContato = (c) => (c.canal === "WEB" ? "Visitante do site" : formatarFone(c.contato)); // bateria 2 I3
+  // 02/12/2026 (bateria 3 N3): esta linha tinha sumido numa edição e a ficha do chamado não abria.
+  const formatarFone = (f) => { if (!/^\+?[\d\s().-]{10,20}$/.test(String(f || ""))) return "sessão do site"; const d = String(f).replace(/\D/g, "").replace(/^55/, ""); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : f; };
   function acoesConversa(c) {
     const meu = c.atendenteId === S.eu.id; const b = [];
     if (c.status === "HUMANO" && !c.atendenteId) b.push(`<button class="btn pri mini" data-a="assumir">Assumir</button>`);
@@ -295,9 +297,11 @@
   // em alguns navegadores. Devolve uma Promise; quem chama usa "await confirmar(...)".
   const confirmar = (t) => new Promise((ok) => {
     const volta = document.activeElement;
+    // A Central redesenha os botões a cada poucos segundos: guarda como achar o botão de novo (bateria 3, avulso).
+    const achar = volta?.dataset?.a ? `[data-a="${volta.dataset.a}"]` : volta?.dataset?.rm ? `[data-rm="${volta.dataset.rm}"]` : volta?.id ? `#${volta.id}` : null;
     const ov = document.createElement("div"); ov.className = "conf-ov";
     ov.innerHTML = `<div class="conf-box" role="alertdialog" aria-modal="true" aria-labelledby="conf-t"><p id="conf-t">${esc(t)}</p><div class="conf-bts"><button type="button" class="btn ghost" data-r="0">Cancelar</button><button type="button" class="btn" data-r="1">Confirmar</button></div></div>`;
-    const fim = (r) => { ov.remove(); document.removeEventListener("keydown", tecla, true); volta?.focus?.(); ok(r); };
+    const fim = (r) => { ov.remove(); document.removeEventListener("keydown", tecla, true); (document.contains(volta) ? volta : (achar && document.querySelector(achar)))?.focus?.(); ok(r); };
     const tecla = (e) => { if (e.key === "Escape") { e.preventDefault(); fim(false); } else if (e.key === "Tab") { const bs = [...ov.querySelectorAll("button")]; const i = bs.indexOf(document.activeElement); e.preventDefault(); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus(); } };
     ov.querySelectorAll("button").forEach((b) => (b.onclick = () => fim(b.dataset.r === "1")));
     ov.addEventListener("click", (e) => { if (e.target === ov) fim(false); });
@@ -612,7 +616,9 @@
     if (!S.podeGerir) return irPara("visao");
     const c = S.config;
     $("cf-pesquisa").checked = c.pesquisaSatisfacao; $("cf-msgPesquisa").value = c.mensagemPesquisa; $("cf-agradece").value = c.agradecimentoPesquisa;
-    $("cf-avisar").checked = c.avisarChamado; $("cf-cats").value = c.categorias.join("\n");
+    $("cf-avisar").checked = c.avisarChamado;
+    $("cf-avisar").closest("label")?.classList.toggle("hidden", T.whatsapp === false); // sem WhatsApp não há aviso (bateria 3 I12)
+    $("cf-cats").value = c.categorias.join("\n");
     $("cf-sla").innerHTML = S.prioridades.map((p) => `<div><label for="sla-${p}">${p}</label><input id="sla-${p}" class="in" type="number" min="1" data-p="${p}" value="${c.slaHoras[p]}" /></div>`).join("");
     $("cf-hativo").checked = c.horario.ativo;
     $("cf-dias").innerHTML = DIAS.map((d, i) => `<label><input type="checkbox" value="${i}" ${c.horario.dias.includes(i) ? "checked" : ""} />${d}</label>`).join("");
