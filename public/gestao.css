@@ -382,3 +382,7 @@ input[type="time"]:focus, input[type="date"]:focus, input[type="datetime-local"]
 .conf-box { background: #fff; border-radius: 14px; padding: 20px; max-width: 440px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
 .conf-box p { margin: 0 0 16px; line-height: 1.5; }
 .conf-bts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* Marca do produto (Veloox) */
+.login-veloox { display: block; width: 250px; max-width: 100%; margin: 22px auto 0; }
+.lado-veloox { display: block; width: 110px; margin: 0 12px 12px; }
